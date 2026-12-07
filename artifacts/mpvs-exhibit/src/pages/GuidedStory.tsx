@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Aperture,
-  ArrowDown,
   Check,
   ChevronRight,
   CircleGauge,
@@ -15,6 +14,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CANDIDATES } from "@/data/candidates";
+import { CurrentDeepDive } from "@/components/current/CurrentDeepDive";
+import FutureLab from "@/pages/FutureLab";
 
 type Condition = "clean" | "dark" | "blur";
 type Precision = "FP16" | "NF4";
@@ -302,7 +303,44 @@ function StatusCard({
   );
 }
 
-export default function GuidedStory() {
+function ModeSwitch({
+  mode,
+  onChange,
+}: {
+  mode: "current" | "future";
+  onChange: (mode: "current" | "future") => void;
+}) {
+  return (
+    <div
+      className="research-mode-switch"
+      role="group"
+      aria-label="Research view"
+    >
+      <button
+        type="button"
+        className={mode === "current" ? "active" : ""}
+        onClick={() => onChange("current")}
+      >
+        <span>Current Project</span>
+        <small>validated scope</small>
+      </button>
+      <button
+        type="button"
+        className={mode === "future" ? "active" : ""}
+        onClick={() => onChange("future")}
+      >
+        <span>Future Research Lab</span>
+        <small>exploratory concepts</small>
+      </button>
+    </div>
+  );
+}
+
+function CurrentProject({
+  onMode,
+}: {
+  onMode: (mode: "current" | "future") => void;
+}) {
   const reduceMotion = useReducedMotion();
   const reveal = reduceMotion
     ? {}
@@ -340,6 +378,9 @@ export default function GuidedStory() {
           <i /> Experiment in progress
         </span>
       </header>
+      <div className="mode-bar">
+        <ModeSwitch mode="current" onChange={onMode} />
+      </div>
 
       <main id="main">
         <section className="hero" id="top">
@@ -355,15 +396,15 @@ export default function GuidedStory() {
               too?
             </h1>
             <p className="hero-lede">
-              We’re testing how a vision-language model behaves when its memory
-              is reduced—and its view of the world gets darker or blurrier.
+              How does reducing model memory affect a vision-language model when
+              images become darker or blurrier?
             </p>
             <button
               className="primary-button"
               type="button"
               onClick={() => scrollTo("question")}
             >
-              Start the experiment <ArrowDown size={17} />
+              Start the experiment
             </button>
           </motion.div>
           <motion.div
@@ -374,6 +415,24 @@ export default function GuidedStory() {
             <ImageExperiment />
           </motion.div>
         </section>
+
+        <div className="current-scope-strip" aria-label="Current project scope">
+          <span>
+            <strong>SmolVLM2-2.2B-Instruct</strong>primary model
+          </span>
+          <span>
+            <strong>3 components</strong>vision · connector · language
+          </span>
+          <span>
+            <strong>8 candidates</strong>FP16 and NF4
+          </span>
+          <span>
+            <strong>2 corruptions</strong>darkness and blur
+          </span>
+          <span>
+            <strong>2 datasets</strong>POPE–COCO and CelebA
+          </span>
+        </div>
 
         <section className="question-section" id="question">
           <motion.div className="question-card" {...reveal}>
@@ -395,6 +454,51 @@ export default function GuidedStory() {
               </span>
             </div>
           </motion.div>
+        </section>
+
+        <section className="content-section why-section" id="why">
+          <motion.div className="section-heading" {...reveal}>
+            <p className="eyebrow">Why this matters</p>
+            <h2>Use the same memory more intelligently.</h2>
+            <p>
+              Vision-language models understand images and text, but their
+              weights require substantial memory. Quantization stores supported
+              weights with fewer bits—and different components may not react the
+              same way.
+            </p>
+          </motion.div>
+          <motion.div className="why-comparison" {...reveal}>
+            <article>
+              <span>Uniform quantization</span>
+              <h3>Reduce precision everywhere.</h3>
+              <div className="uniform-blocks">
+                <i />
+                <i />
+                <i />
+              </div>
+              <p>
+                Simple, but it assumes every component benefits equally from
+                higher precision.
+              </p>
+            </article>
+            <div className="why-or">versus</div>
+            <article>
+              <span>Mixed precision</span>
+              <h3>Protect selected components.</h3>
+              <div className="mixed-blocks">
+                <i />
+                <i />
+                <i />
+              </div>
+              <p>
+                Keep some components at FP16 and compress others to NF4 under
+                the same cap.
+              </p>
+            </article>
+          </motion.div>
+          <p className="why-question">
+            Can the model use the same memory more intelligently?
+          </p>
         </section>
 
         <section className="content-section" id="model">
@@ -512,6 +616,8 @@ export default function GuidedStory() {
           </motion.div>
         </section>
 
+        <CurrentDeepDive />
+
         <section className="evidence-section" id="evidence">
           <motion.div className="section-heading" {...reveal}>
             <p className="eyebrow">What we know today</p>
@@ -567,8 +673,9 @@ export default function GuidedStory() {
                 +1.9 <small>percentage points</small>
               </strong>
               <p className="hypo-caution">
-                Illustrative numbers only. Uncertainty could still make this
-                result inconclusive.
+                Hypothetical 95% interval: −0.4 to +4.1 pp. Because it crosses
+                zero, this example would be suggestive but inconclusive. A zero
+                or negative difference would also be scientifically valid.
               </p>
             </StatusCard>
           </motion.div>
@@ -587,7 +694,7 @@ export default function GuidedStory() {
               className="text-button"
               onClick={() => scrollTo("top")}
             >
-              Return to the sample <ArrowDown size={16} />
+              Return to the sample
             </button>
           </motion.div>
         </section>
@@ -597,5 +704,60 @@ export default function GuidedStory() {
         <span>Interactive research explainer</span>
       </footer>
     </div>
+  );
+}
+
+function FutureProject({
+  onMode,
+}: {
+  onMode: (mode: "current" | "future") => void;
+}) {
+  return (
+    <div className="site-shell future-shell">
+      <a className="skip-link" href="#future-main">
+        Skip to content
+      </a>
+      <header className="site-header future-header">
+        <a
+          href="#future-top"
+          className="brand"
+          aria-label="Mixed-Precision Visual Shift home"
+        >
+          <span className="brand-mark">
+            <Sparkles size={17} />
+          </span>
+          <span>
+            MP<span>·</span>VS
+          </span>
+        </a>
+        <nav aria-label="Future lab navigation">
+          <a href="#scene-lab">Scene lab</a>
+          <a href="#corruption-toolbox">Corruptions</a>
+          <a href="#next-study">Study builder</a>
+        </nav>
+        <span className="header-status future">
+          <i /> Future concept
+        </span>
+      </header>
+      <div className="mode-bar future">
+        <ModeSwitch mode="future" onChange={onMode} />
+      </div>
+      <main id="future-main">
+        <FutureLab />
+      </main>
+      <footer>
+        <span>Mixed-Precision Visual Shift</span>
+        <span>Future scope is not implemented or measured</span>
+      </footer>
+    </div>
+  );
+}
+
+export default function GuidedStory() {
+  const [mode, setMode] = useState<"current" | "future">("current");
+  return mode === "current" ? (
+    <CurrentProject onMode={setMode} />
+  ) : (
+    <FutureProject onMode={setMode} />
   );
 }
