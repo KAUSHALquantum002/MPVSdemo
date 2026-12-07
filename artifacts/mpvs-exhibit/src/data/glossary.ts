@@ -1,0 +1,41 @@
+export interface GlossaryTerm {
+  term: string;
+  definition: string;
+}
+
+export const GLOSSARY: readonly GlossaryTerm[] = [
+  { term: "Vision-language model", definition: "An AI model that takes an image and text (such as a question) and produces a text answer." },
+  { term: "VLM", definition: "Short for vision-language model." },
+  { term: "FP16", definition: "A 16-bit floating-point number format. In this project it is the higher-precision reference for stored weights." },
+  { term: "NF4", definition: "A 4-bit 'NormalFloat' quantization format. Supported linear weights are stored in 4 bits plus metadata; computation still runs in FP16." },
+  { term: "Quantization", definition: "Storing numbers with fewer bits to save memory, at the cost of some numerical detail." },
+  { term: "Precision allocation", definition: "A choice of which model components are stored in FP16 and which in NF4." },
+  { term: "Vision encoder", definition: "The part of the model that converts image pixels into visual representations." },
+  { term: "Connector", definition: "The part that maps visual representations into the language model's representation space. Here it is a single supported linear layer." },
+  { term: "Language backbone", definition: "The part that combines the image representation and the question to generate the answer." },
+  { term: "Checkpoint", definition: "A saved copy of a trained model's weights." },
+  { term: "Revision", definition: "An exact, pinned version identifier of a checkpoint, so everyone loads the same weights." },
+  { term: "Manifest", definition: "A machine-readable list that records exactly which examples and settings belong to an experiment." },
+  { term: "Candidate", definition: "One version of the same original model with a particular FP16/NF4 allocation across vision, connector, and language components." },
+  { term: "Corruption", definition: "A controlled change to an image, such as darkening or blurring, that is intended to keep its meaning the same." },
+  { term: "Severity", definition: "How strong a corruption is, for example darkness factor 0.35 versus 0.60." },
+  { term: "Distribution shift", definition: "When the data a model sees at use time differs from the data it was chosen or tuned on." },
+  { term: "Pilot", definition: "A small, separate trial run used to check feasibility, parsing, memory, and speed — not to draw conclusions." },
+  { term: "Development set", definition: "Data used to compare candidates and choose a winner." },
+  { term: "Test set", definition: "Data held back and only used after the choice is frozen, to measure how well the choice works." },
+  { term: "Leakage", definition: "When information from the test set indirectly influences development, for example the same face appearing in both." },
+  { term: "Memory cap", definition: "A maximum amount of measured weight storage a candidate may use to be eligible." },
+  { term: "Eligible candidate", definition: "A candidate whose measured weight storage is at or below the memory cap." },
+  { term: "Cache key", definition: "A fingerprint of everything that determines a prediction, so a stored answer is only reused for the identical setup." },
+  { term: "Invalid answer", definition: "A completed model output that does not match the fixed yes/no format. It counts as incorrect." },
+  { term: "Infrastructure failure", definition: "An inference that did not complete because of a runtime, file, GPU, or software problem. It must be rerun or reported, not scored." },
+  { term: "Paired evaluation", definition: "Comparing two candidates on exactly the same items, so differences come from the candidates, not the items." },
+  { term: "Cluster", definition: "A group of related records that must stay together, such as all questions about one identity or one original image." },
+  { term: "Bootstrap", definition: "Repeatedly resampling the data with replacement to estimate how uncertain a result is." },
+  { term: "Confidence interval", definition: "A range of plausible values for a quantity, given the uncertainty in the sample." },
+  { term: "Selection stability", definition: "How often each candidate would win if the development sample were drawn differently." },
+  { term: "Delta", definition: "Δ: the difference in target-test accuracy between the target-selected and clean-selected candidates, in percentage points." },
+  { term: "Percentage point", definition: "The arithmetic difference between two percentages, e.g. 86% − 84% = 2 percentage points." },
+  { term: "Protocol freeze", definition: "Recording the experimental rules before seeing final results, and not changing them afterward." },
+  { term: "Freeze", definition: "To decide and record an experimental rule before examining the final test result, then avoid changing it based on that result." },
+];

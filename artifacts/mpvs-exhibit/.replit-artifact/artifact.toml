@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Mixed-Precision Visual Shift"
+description = "An interactive educational research exhibit explaining a university project on mixed-precision (FP16/NF4) allocation in a vision-language model under visual distribution shift (darkness and blur). Includes a guided story, an experiment explorer, and strict evidence labeling (measured, in progress, hypothetical, planned)."
+version = "1.0.0"
+id = "artifacts/mpvs-exhibit"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24377
+
+[services.development]
+run = "pnpm --filter @workspace/mpvs-exhibit run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mpvs-exhibit", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/mpvs-exhibit/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24377"
+BASE_PATH = "/"
