@@ -1,69 +1,601 @@
-import { useEffect } from "react";
-import { Hero } from "@/components/sections/Hero";
-import { WhyThisMatters } from "@/components/sections/WhyThisMatters";
-import { ModelComponents } from "@/components/sections/ModelComponents";
-import { PrecisionFormats } from "@/components/sections/PrecisionFormats";
-import { PrecisionAllocatorSection } from "@/components/sections/PrecisionAllocatorSection";
-import { QuantizationAudit } from "@/components/sections/QuantizationAudit";
-import { Datasets } from "@/components/sections/Datasets";
-import { SplitBeforeCorruption } from "@/components/sections/SplitBeforeCorruption";
-import { ManifestSection } from "@/components/sections/ManifestSection";
-import { CorruptionLab } from "@/components/sections/CorruptionLab";
-import { AnswerabilityReview } from "@/components/sections/AnswerabilityReview";
-import { PilotResults } from "@/components/sections/PilotResults";
-import { AnswerParser } from "@/components/sections/AnswerParser";
-import { CacheResume } from "@/components/sections/CacheResume";
-import { DevVsTestVault } from "@/components/sections/DevVsTestVault";
-import { SelectionStrategies } from "@/components/sections/SelectionStrategies";
-import { PrimaryMeasurement } from "@/components/sections/PrimaryMeasurement";
-import { UncertaintySection } from "@/components/sections/UncertaintySection";
-import { HypotheticalDemo } from "@/components/sections/HypotheticalDemo";
-import { ComponentSensitivity } from "@/components/sections/ComponentSensitivity";
-import { MilestoneTimeline } from "@/components/sections/MilestoneTimeline";
-import { SafetyChecklist } from "@/components/sections/SafetyChecklist";
-import { CodeArchitectureMap } from "@/components/sections/CodeArchitectureMap";
-import { ReproducibilityFingerprint } from "@/components/sections/ReproducibilityFingerprint";
-import { Limitations } from "@/components/sections/Limitations";
-import { FutureScope } from "@/components/sections/FutureScope";
-import { GlossarySection } from "@/components/sections/GlossarySection";
-import { LaypersonSummary } from "@/components/sections/LaypersonSummary";
-import { consumePendingAnchor, scrollToId } from "@/lib/anchorNav";
+import { useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  Aperture,
+  ArrowDown,
+  Check,
+  ChevronRight,
+  CircleGauge,
+  Eye,
+  LockKeyhole,
+  MemoryStick,
+  MessageSquareText,
+  Moon,
+  ScanSearch,
+  Sparkles,
+} from "lucide-react";
+import { CANDIDATES } from "@/data/candidates";
+
+type Condition = "clean" | "dark" | "blur";
+type Precision = "FP16" | "NF4";
+type ComponentKey = "vision" | "connector" | "language";
+
+const conditions: Array<{ id: Condition; label: string; note: string }> = [
+  { id: "clean", label: "Clean", note: "Original image" },
+  { id: "dark", label: "Darker", note: "60% brightness" },
+  { id: "blur", label: "Blurrier", note: "Softened detail" },
+];
+
+const components: Array<{
+  id: ComponentKey;
+  label: string;
+  short: string;
+  description: string;
+  icon: typeof Eye;
+}> = [
+  {
+    id: "vision",
+    label: "Vision encoder",
+    short: "Sees the image",
+    description:
+      "Finds visual patterns and turns the pixels into useful features.",
+    icon: Eye,
+  },
+  {
+    id: "connector",
+    label: "Connector",
+    short: "Translates",
+    description:
+      "Reformats visual features so the language model can use them.",
+    icon: ScanSearch,
+  },
+  {
+    id: "language",
+    label: "Language model",
+    short: "Answers the question",
+    description:
+      "Combines image information with the prompt and produces Yes or No.",
+    icon: MessageSquareText,
+  },
+];
+
+const candidates = CANDIDATES.map((candidate) => ({
+  choice: {
+    vision: candidate.vision.toUpperCase() as Precision,
+    connector: candidate.connector.toUpperCase() as Precision,
+    language: candidate.language.toUpperCase() as Precision,
+  },
+  memory: candidate.weightBytes / 1_000_000_000,
+}));
+
+function candidateMemory(choice: Record<ComponentKey, Precision>) {
+  return candidates.find((candidate) =>
+    components.every((item) => candidate.choice[item.id] === choice[item.id]),
+  )!.memory;
+}
+
+function scrollTo(id: string) {
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function ImageExperiment() {
+  const [condition, setCondition] = useState<Condition>("clean");
+  const current = conditions.find((item) => item.id === condition)!;
+  const filter =
+    condition === "dark"
+      ? "brightness(.42)"
+      : condition === "blur"
+        ? "blur(5px)"
+        : "none";
+
+  return (
+    <div className="sample-card">
+      <div className="sample-topline">
+        <span>Sample 01</span>
+        <span>Synthetic image</span>
+      </div>
+      <div className="sample-image-wrap">
+        <img
+          src={`${import.meta.env.BASE_URL}dog-sample.png`}
+          alt="A golden-brown dog sitting in a grassy park"
+          className="sample-image"
+          style={{ filter }}
+        />
+        <span className="condition-chip">{current.note}</span>
+      </div>
+      <div className="condition-tabs" aria-label="Image condition">
+        {conditions.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            className={condition === item.id ? "active" : ""}
+            onClick={() => setCondition(item.id)}
+            aria-pressed={condition === item.id}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="answer-row">
+        <div>
+          <span className="answer-label">Question</span>
+          <p>Is there a dog in this image?</p>
+        </div>
+        <div className="model-answer">
+          <span className="answer-label">Model answer</span>
+          <p>
+            <Check size={16} /> Yes
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModelExplainer() {
+  const [active, setActive] = useState<ComponentKey>("vision");
+  const selected = components.find((item) => item.id === active)!;
+
+  return (
+    <div className="model-explainer">
+      <div className="pipeline" role="list" aria-label="Model pipeline">
+        <div className="pipeline-input">
+          <Aperture size={20} /> Image
+        </div>
+        {components.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div className="pipeline-group" key={item.id}>
+              <ChevronRight className="pipeline-arrow" aria-hidden />
+              <button
+                type="button"
+                className={`pipeline-node ${item.id} ${active === item.id ? "active" : ""}`}
+                onClick={() => setActive(item.id)}
+                aria-pressed={active === item.id}
+              >
+                <Icon size={20} />
+                <span>
+                  <strong>{item.label}</strong>
+                  <small>{item.short}</small>
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <AnimatePresence mode="wait">
+        <motion.div
+          className={`component-note ${selected.id}`}
+          key={selected.id}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18 }}
+        >
+          <span>{selected.label}</span>
+          <p>{selected.description}</p>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PrecisionBuilder() {
+  const [choice, setChoice] = useState<Record<ComponentKey, Precision>>({
+    vision: "FP16",
+    connector: "NF4",
+    language: "NF4",
+  });
+  const [cap, setCap] = useState(2.75);
+  const memory = candidateMemory(choice);
+  const eligibleCount = useMemo(
+    () => candidates.filter((item) => item.memory <= cap).length,
+    [cap],
+  );
+  const fits = memory <= cap;
+  const toggle = (id: ComponentKey) =>
+    setChoice((current) => ({
+      ...current,
+      [id]: current[id] === "FP16" ? "NF4" : "FP16",
+    }));
+
+  return (
+    <div className="builder-grid">
+      <div className="builder-panel">
+        <div className="builder-heading">
+          <div>
+            <p className="eyebrow">Your candidate</p>
+            <h3>{components.map((item) => choice[item.id]).join(" · ")}</h3>
+          </div>
+          <span className={`fit-badge ${fits ? "fits" : "over"}`}>
+            {fits ? "Fits cap" : "Over cap"}
+          </span>
+        </div>
+        <div className="precision-rows">
+          {components.map((item) => (
+            <div className="precision-row" key={item.id}>
+              <span>{item.label}</span>
+              <button
+                type="button"
+                className={`precision-toggle ${choice[item.id].toLowerCase()}`}
+                onClick={() => toggle(item.id)}
+                aria-label={`${item.label}: ${choice[item.id]}. Click to change.`}
+              >
+                <span className="toggle-knob" />
+                <strong>{choice[item.id]}</strong>
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="memory-readout">
+          <div className="memory-label">
+            <span>Approx. stored weights</span>
+            <strong>{memory.toFixed(2)} GB</strong>
+          </div>
+          <div className="memory-track">
+            <motion.div
+              animate={{ width: `${(memory / 4.493569888) * 100}%` }}
+            />
+          </div>
+          <div className="memory-scale">
+            <span>1.56 GB</span>
+            <span>4.49 GB</span>
+          </div>
+        </div>
+      </div>
+      <div className="cap-panel">
+        <div className="cap-number">
+          <MemoryStick size={20} />
+          <span>
+            <strong>{cap.toFixed(2)} GB</strong> memory cap
+          </span>
+        </div>
+        <input
+          type="range"
+          min="1.56"
+          max="4.50"
+          step="0.01"
+          value={cap}
+          onChange={(event) => setCap(Number(event.target.value))}
+          aria-label="Memory cap"
+        />
+        <div className="candidate-summary">
+          <strong>{eligibleCount} of 8</strong>
+          <span>candidates fit fairly under this cap</span>
+        </div>
+        <div className="candidate-grid" aria-label="Eight precision candidates">
+          {candidates.map((item, index) => (
+            <div
+              className={`candidate-dot ${item.memory <= cap ? "eligible" : ""}`}
+              key={index}
+              title={`${item.memory.toFixed(2)} GB`}
+            >
+              <span>{index + 1}</span>
+              <small>{item.memory.toFixed(2)}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusCard({
+  kind,
+  label,
+  title,
+  children,
+}: {
+  kind: string;
+  label: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <article className={`status-card ${kind}`}>
+      <span className="status-label">{label}</span>
+      <h3>{title}</h3>
+      <div>{children}</div>
+    </article>
+  );
+}
 
 export default function GuidedStory() {
-  useEffect(() => {
-    const id = consumePendingAnchor();
-    if (id) window.setTimeout(() => scrollToId(id), 80);
-  }, []);
+  const reduceMotion = useReducedMotion();
+  const reveal = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 18 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: "-80px" },
+        transition: { duration: 0.5 },
+      };
+
   return (
-    <main>
-      <Hero />
-      <WhyThisMatters />
-      <ModelComponents />
-      <PrecisionFormats />
-      <PrecisionAllocatorSection />
-      <QuantizationAudit />
-      <Datasets />
-      <SplitBeforeCorruption />
-      <ManifestSection />
-      <CorruptionLab />
-      <AnswerabilityReview />
-      <PilotResults />
-      <AnswerParser />
-      <CacheResume />
-      <DevVsTestVault />
-      <SelectionStrategies />
-      <PrimaryMeasurement />
-      <UncertaintySection />
-      <HypotheticalDemo />
-      <ComponentSensitivity />
-      <MilestoneTimeline />
-      <SafetyChecklist />
-      <CodeArchitectureMap />
-      <ReproducibilityFingerprint />
-      <Limitations />
-      <FutureScope />
-      <GlossarySection />
-      <LaypersonSummary />
-    </main>
+    <div className="site-shell">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="site-header">
+        <a
+          href="#top"
+          className="brand"
+          aria-label="Mixed-Precision Visual Shift home"
+        >
+          <span className="brand-mark">
+            <Sparkles size={17} />
+          </span>
+          <span>
+            MP<span>·</span>VS
+          </span>
+        </a>
+        <nav aria-label="Primary navigation">
+          <a href="#model">The model</a>
+          <a href="#build">Try a mix</a>
+          <a href="#evidence">Evidence</a>
+        </nav>
+        <span className="header-status">
+          <i /> Experiment in progress
+        </span>
+      </header>
+
+      <main id="main">
+        <section className="hero" id="top">
+          <motion.div
+            className="hero-copy"
+            initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <p className="eyebrow">An interactive research story</p>
+            <h1>
+              When the image changes, does the <em>best</em> small model change
+              too?
+            </h1>
+            <p className="hero-lede">
+              We’re testing how a vision-language model behaves when its memory
+              is reduced—and its view of the world gets darker or blurrier.
+            </p>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => scrollTo("question")}
+            >
+              Start the experiment <ArrowDown size={17} />
+            </button>
+          </motion.div>
+          <motion.div
+            initial={reduceMotion ? undefined : { opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.12 }}
+          >
+            <ImageExperiment />
+          </motion.div>
+        </section>
+
+        <section className="question-section" id="question">
+          <motion.div className="question-card" {...reveal}>
+            <p className="eyebrow">The question</p>
+            <blockquote>
+              Under the same memory limit, does the best precision mix for a
+              clean image remain the best when the image becomes darker or
+              blurrier?
+            </blockquote>
+            <div className="question-foot">
+              <span>
+                <MemoryStick size={18} /> Same memory budget
+              </span>
+              <span>
+                <Moon size={18} /> Different image quality
+              </span>
+              <span>
+                <CircleGauge size={18} /> Fair comparison
+              </span>
+            </div>
+          </motion.div>
+        </section>
+
+        <section className="content-section" id="model">
+          <motion.div className="section-heading" {...reveal}>
+            <p className="eyebrow">First, meet the model</p>
+            <h2>Three parts. One answer.</h2>
+            <p>
+              A vision-language model passes information through three main
+              components. Click each one to see its role.
+            </p>
+          </motion.div>
+          <motion.div {...reveal}>
+            <ModelExplainer />
+          </motion.div>
+          <motion.div className="precision-explainer" {...reveal}>
+            <div className="precision-card fp16-card">
+              <span className="precision-pill fp16">FP16</span>
+              <h3>More detail</h3>
+              <p>
+                Stores supported weights with higher precision. It is our
+                higher-memory reference.
+              </p>
+              <div className="bit-visual dense">
+                {Array.from({ length: 16 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+            </div>
+            <div className="versus">or</div>
+            <div className="precision-card nf4-card">
+              <span className="precision-pill nf4">NF4</span>
+              <h3>Less memory</h3>
+              <p>
+                Stores supported linear weights in a compact form—roughly
+                four-bit values plus extra quantization information.
+              </p>
+              <div className="bit-visual">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+            </div>
+          </motion.div>
+          <p className="precision-note">
+            Lower precision saves memory, but its effect may depend on{" "}
+            <strong>which component</strong> is compressed.
+          </p>
+        </section>
+
+        <section className="build-section" id="build">
+          <motion.div className="section-heading light" {...reveal}>
+            <p className="eyebrow">Try the idea</p>
+            <h2>Build a precision mix.</h2>
+            <p>
+              Each component can use FP16 or NF4. That creates 2 × 2 × 2 = 8
+              candidates.
+            </p>
+          </motion.div>
+          <motion.div {...reveal}>
+            <PrecisionBuilder />
+          </motion.div>
+        </section>
+
+        <section className="content-section experiment-section">
+          <motion.div className="section-heading" {...reveal}>
+            <p className="eyebrow">A fair experiment</p>
+            <h2>Choose first. Test once.</h2>
+            <p>
+              Every strategy gets the same memory cap, candidate set, and number
+              of development examples.
+            </p>
+          </motion.div>
+          <motion.div className="experiment-flow" {...reveal}>
+            {[
+              [
+                "01",
+                "Set the cap",
+                "Only candidates below the same memory limit can compete.",
+              ],
+              [
+                "02",
+                "Choose on development data",
+                "Compare clean-selected, target-selected, and mixed-selected strategies.",
+              ],
+              [
+                "03",
+                "Lock the winner",
+                "The selected candidate and evaluation rules stop changing.",
+              ],
+              [
+                "04",
+                "Open the test vault",
+                "Evaluate once on held-out images and compare the final accuracy.",
+              ],
+            ].map(([number, title, body], index) => (
+              <div className="flow-step" key={number}>
+                <span>{number}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
+                {index < 3 && <ChevronRight aria-hidden />}
+              </div>
+            ))}
+          </motion.div>
+          <motion.div className="vault-note" {...reveal}>
+            <LockKeyhole size={23} />
+            <div>
+              <strong>Test data stays locked during selection.</strong>
+              <span>
+                Seeing it early would make the final comparison less
+                trustworthy.
+              </span>
+            </div>
+          </motion.div>
+        </section>
+
+        <section className="evidence-section" id="evidence">
+          <motion.div className="section-heading" {...reveal}>
+            <p className="eyebrow">What we know today</p>
+            <h2>Evidence, without the blur.</h2>
+            <p>
+              Measured findings, active work, and illustrative results are kept
+              visibly separate.
+            </p>
+          </motion.div>
+          <motion.div className="status-grid" {...reveal}>
+            <StatusCard
+              kind="measured"
+              label="Measured result"
+              title="All 8 candidates passed the audit"
+            >
+              <p>
+                Each configuration matched its requested precision allocation,
+                produced a valid answer, and had distinct measured storage.
+              </p>
+              <div className="stat-pair">
+                <span>
+                  <strong>1.56 GB</strong> smallest
+                </span>
+                <span>
+                  <strong>4.49 GB</strong> largest
+                </span>
+              </div>
+            </StatusCard>
+            <StatusCard
+              kind="progress"
+              label="In progress"
+              title="The full comparison is running"
+            >
+              <p>
+                The pilot confirmed that the pipeline, parser, and resumable
+                evaluation work. It does not establish which candidate wins.
+              </p>
+              <div className="progress-line">
+                <i />
+                <span>Evaluation underway</span>
+              </div>
+            </StatusCard>
+            <StatusCard
+              kind="hypothetical"
+              label="Hypothetical example — not a final project result"
+              title="What a final comparison could look like"
+            >
+              <p>
+                If target-selected scored 86.1% and clean-selected scored 84.2%,
+                the example benefit would be:
+              </p>
+              <strong className="hypo-number">
+                +1.9 <small>percentage points</small>
+              </strong>
+              <p className="hypo-caution">
+                Illustrative numbers only. Uncertainty could still make this
+                result inconclusive.
+              </p>
+            </StatusCard>
+          </motion.div>
+        </section>
+
+        <section className="closing-section">
+          <motion.div {...reveal}>
+            <p className="eyebrow">The outcome</p>
+            <h2>The useful answer might be “yes,” “no,” or “it depends.”</h2>
+            <p>
+              A positive, zero, negative, or inconclusive difference would all
+              be valid research outcomes. The goal is to find out fairly.
+            </p>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => scrollTo("top")}
+            >
+              Return to the sample <ArrowDown size={16} />
+            </button>
+          </motion.div>
+        </section>
+      </main>
+      <footer>
+        <span>Mixed-Precision Visual Shift</span>
+        <span>Interactive research explainer</span>
+      </footer>
+    </div>
   );
 }
