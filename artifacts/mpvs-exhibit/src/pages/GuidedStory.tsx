@@ -11,7 +11,6 @@ import {
   MessageSquareText,
   Moon,
   ScanSearch,
-  Sparkles,
 } from "lucide-react";
 import { CANDIDATES } from "@/data/candidates";
 import { CurrentDeepDive } from "@/components/current/CurrentDeepDive";
@@ -362,12 +361,7 @@ function CurrentProject({
           className="brand"
           aria-label="Mixed-Precision Visual Shift home"
         >
-          <span className="brand-mark">
-            <Sparkles size={17} />
-          </span>
-          <span>
-            MP<span>·</span>VS
-          </span>
+          <span>Mixed-Precision Visual Shift</span>
         </a>
         <nav aria-label="Primary navigation">
           <a href="#model">The model</a>
@@ -723,12 +717,7 @@ function FutureProject({
           className="brand"
           aria-label="Mixed-Precision Visual Shift home"
         >
-          <span className="brand-mark">
-            <Sparkles size={17} />
-          </span>
-          <span>
-            MP<span>·</span>VS
-          </span>
+          <span>Mixed-Precision Visual Shift</span>
         </a>
         <nav aria-label="Future lab navigation">
           <a href="#scene-lab">Scene lab</a>
