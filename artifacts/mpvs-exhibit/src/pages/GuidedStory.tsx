@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { CANDIDATES } from "@/data/candidates";
 import { CurrentDeepDive } from "@/components/current/CurrentDeepDive";
+import { CelebAResults } from "@/components/results/CelebAResults";
+import { CELEBA_CAPS } from "@/data/celebaResults";
 import FutureLab from "@/pages/FutureLab";
 
 type Condition = "clean" | "dark" | "blur";
@@ -46,7 +48,7 @@ const components: Array<{
     label: "Connector",
     short: "Translates",
     description:
-      "Reformats visual features so the language model can use them.",
+      "Reformats visual features for the language model. Changing connector precision frequently produced identical or nearly identical results. The connector has only one supported linear layer and a very small share of model weight storage, so this experiment has limited ability to detect a connector-specific effect.",
     icon: ScanSearch,
   },
   {
@@ -60,6 +62,7 @@ const components: Array<{
 ];
 
 const candidates = CANDIDATES.map((candidate) => ({
+  id: candidate.id,
   choice: {
     vision: candidate.vision.toUpperCase() as Precision,
     connector: candidate.connector.toUpperCase() as Precision,
@@ -184,17 +187,24 @@ function ModelExplainer() {
 
 function PrecisionBuilder() {
   const [choice, setChoice] = useState<Record<ComponentKey, Precision>>({
-    vision: "FP16",
-    connector: "NF4",
+    vision: "NF4",
+    connector: "FP16",
     language: "NF4",
   });
-  const [cap, setCap] = useState(2.75);
+  const [cap, setCap] = useState(CELEBA_CAPS.lower.bytes / 1_000_000_000);
   const memory = candidateMemory(choice);
   const eligibleCount = useMemo(
     () => candidates.filter((item) => item.memory <= cap).length,
     [cap],
   );
   const fits = memory <= cap;
+  const capMode = cap < 3 ? "lower" : "higher";
+  const winnerId =
+    capMode === "lower"
+      ? CELEBA_CAPS.lower.cleanWinner
+      : CELEBA_CAPS.higher.universalWinner;
+  const winnerLabel =
+    capMode === "lower" ? "Clean-development winner" : "Universal winner";
   const toggle = (id: ComponentKey) =>
     setChoice((current) => ({
       ...current,
@@ -252,6 +262,26 @@ function PrecisionBuilder() {
             <strong>{cap.toFixed(2)} GB</strong> memory cap
           </span>
         </div>
+        <div
+          className="cap-presets"
+          role="group"
+          aria-label="Measured CelebA memory caps"
+        >
+          <button
+            type="button"
+            className={capMode === "lower" ? "active" : ""}
+            onClick={() => setCap(CELEBA_CAPS.lower.bytes / 1_000_000_000)}
+          >
+            Lower · 2.18 GB
+          </button>
+          <button
+            type="button"
+            className={capMode === "higher" ? "active" : ""}
+            onClick={() => setCap(CELEBA_CAPS.higher.bytes / 1_000_000_000)}
+          >
+            Higher · 3.90 GB
+          </button>
+        </div>
         <input
           type="range"
           min="1.56"
@@ -268,8 +298,8 @@ function PrecisionBuilder() {
         <div className="candidate-grid" aria-label="Eight precision candidates">
           {candidates.map((item, index) => (
             <div
-              className={`candidate-dot ${item.memory <= cap ? "eligible" : ""}`}
-              key={index}
+              className={`candidate-dot ${item.memory <= cap ? "eligible" : ""} ${item.id === winnerId ? "winner" : ""}`}
+              key={item.id}
               title={`${item.memory.toFixed(2)} GB`}
             >
               <span>{index + 1}</span>
@@ -277,6 +307,20 @@ function PrecisionBuilder() {
             </div>
           ))}
         </div>
+        <div className="measured-winner">
+          <span>{winnerLabel}</span>
+          <code>{winnerId}</code>
+          <p>
+            {capMode === "lower"
+              ? "This candidate keeps the connector in FP16 while quantizing vision and language."
+              : "This candidate preserves the language backbone in FP16 while quantizing vision and connector."}
+          </p>
+        </div>
+        <p className="winner-warning">
+          This does not prove that the language backbone must always remain
+          FP16. It is the selected configuration for this model, dataset, caps,
+          and development sample.
+        </p>
       </div>
     </div>
   );
@@ -369,7 +413,7 @@ function CurrentProject({
           <a href="#evidence">Evidence</a>
         </nav>
         <span className="header-status">
-          <i /> Experiment in progress
+          <i /> Overall project in progress
         </span>
       </header>
       <div className="mode-bar">
@@ -610,6 +654,8 @@ function CurrentProject({
           </motion.div>
         </section>
 
+        <CelebAResults />
+
         <CurrentDeepDive />
 
         <section className="evidence-section" id="evidence">
@@ -643,34 +689,17 @@ function CurrentProject({
             <StatusCard
               kind="progress"
               label="In progress"
-              title="The full comparison is running"
+              title="POPE-COCO remains pending"
             >
               <p>
-                The pilot confirmed that the pipeline, parser, and resumable
-                evaluation work. It does not establish which candidate wins.
+                CelebA inference and M4 analysis are complete. The overall
+                project remains in progress until POPE-COCO inference, analysis,
+                and combined reporting are complete.
               </p>
               <div className="progress-line">
                 <i />
-                <span>Evaluation underway</span>
+                <span>Overall project in progress</span>
               </div>
-            </StatusCard>
-            <StatusCard
-              kind="hypothetical"
-              label="Hypothetical example — not a final project result"
-              title="What a final comparison could look like"
-            >
-              <p>
-                If target-selected scored 86.1% and clean-selected scored 84.2%,
-                the example benefit would be:
-              </p>
-              <strong className="hypo-number">
-                +1.9 <small>percentage points</small>
-              </strong>
-              <p className="hypo-caution">
-                Hypothetical 95% interval: −0.4 to +4.1 pp. Because it crosses
-                zero, this example would be suggestive but inconclusive. A zero
-                or negative difference would also be scientifically valid.
-              </p>
             </StatusCard>
           </motion.div>
         </section>
@@ -678,10 +707,19 @@ function CurrentProject({
         <section className="closing-section">
           <motion.div {...reveal}>
             <p className="eyebrow">The outcome</p>
-            <h2>The useful answer might be “yes,” “no,” or “it depends.”</h2>
+            <h2>Clean-image selection transferred well on CelebA.</h2>
             <p>
-              A positive, zero, negative, or inconclusive difference would all
-              be valid research outcomes. The goal is to find out fairly.
+              Our CelebA results show that target-aware precision selection
+              changed the selected low-memory configuration but did not produce
+              a clear accuracy advantage. At the higher memory cap, every
+              development strategy selected the same configuration. Clean-image
+              selection therefore transferred well across the tested CelebA
+              darkness and blur conditions.
+            </p>
+            <p className="closing-specificity">
+              This conclusion is specific to CelebA. POPE-COCO remains necessary
+              to determine whether the same pattern appears for object-presence
+              questions in more complex scenes.
             </p>
             <button
               type="button"

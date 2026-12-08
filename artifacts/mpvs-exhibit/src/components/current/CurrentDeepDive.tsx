@@ -13,12 +13,11 @@ import {
   Check,
   Eye,
   LockKeyhole,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { CANDIDATES } from "@/data/candidates";
 import { EXPERIMENT_PROGRESS } from "@/data/experimentProgress";
-import { PILOT_RESULTS, PILOT_THROUGHPUT } from "@/data/observedResults";
+import { PILOT_RESULTS } from "@/data/observedResults";
 
 type Tab = "data" | "corruptions" | "selection" | "evidence" | "interpretation";
 
@@ -229,7 +228,9 @@ function SelectionAndTest() {
           </span>
         </button>
         <div className="difference-calculator">
-          <span className="hypo-small">Hypothetical calculator</span>
+          <span className="hypo-small">
+            Possible POPE outcome — hypothetical
+          </span>
           <label>
             Clean-selected test accuracy{" "}
             <input
@@ -278,7 +279,6 @@ function Evidence() {
     0,
   );
   const remaining = total - completed;
-  const gpuHours = (remaining * PILOT_THROUGHPUT.secondsPerAnswer) / 3600;
   return (
     <div>
       <div className="audit-strip">
@@ -302,6 +302,14 @@ function Evidence() {
         ].map((step) => (
           <span key={step}>{step}</span>
         ))}
+      </div>
+      <div className="pilot-context">
+        <strong>Pilot evidence</strong>
+        <p>
+          The pilot validated feasibility, memory, parser behavior, and
+          throughput. The completed 44,080-prediction sweep above now provides
+          the primary CelebA evidence.
+        </p>
       </div>
       <div className="pilot-grid">
         <div className="pilot-chart">
@@ -353,15 +361,15 @@ function Evidence() {
           </span>
         </div>
       </div>
-      <div className="progress-board">
+      <div className="progress-board complete">
         <div className="progress-summary">
-          <span className="progress-pill">In progress</span>
+          <span className="progress-pill complete">CelebA complete</span>
           <strong>
             {completed.toLocaleString()} / {total.toLocaleString()} predictions
           </strong>
           <p>
-            {remaining.toLocaleString()} remaining · approximately{" "}
-            {gpuHours.toFixed(1)} GPU hours at pilot throughput
+            100% complete · {remaining.toLocaleString()} missing variants · 0
+            invalid answers
           </p>
         </div>
         <div className="candidate-progress">
@@ -386,9 +394,8 @@ function Evidence() {
           })}
         </div>
         <p className="resume-note">
-          <RefreshCw size={16} />
-          Completed predictions remain saved after a Colab disconnect; the next
-          session resumes only the missing work.
+          <Check size={16} /> Identical variant coverage across all eight
+          candidates. CelebA inference and M4 analysis are complete.
         </p>
       </div>
     </div>
